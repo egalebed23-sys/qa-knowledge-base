@@ -17,10 +17,20 @@
 }
 .chapter-group { margin-block: .5rem; }
 .chapter-group > summary {
+  display: grid; grid-template-columns: .5rem minmax(0, 1fr) auto; column-gap: .45rem;
+  align-items: baseline; list-style: none; overflow-wrap: anywhere;
   padding: .65rem .5rem; font-size: .875rem; font-weight: 650; cursor: pointer;
 }
+.chapter-group > summary::-webkit-details-marker { display: none; }
+.chapter-group > summary::before {
+  content: ""; align-self: start; margin-top: .6em;
+  width: 0; height: 0; border-block: .3em solid transparent; border-left: .45em solid currentColor;
+}
+.chapter-group[open] > summary::before { transform: rotate(90deg); }
 .chapter-group[open] > summary, .chapter-group > summary:hover { background: var(--surface); border-radius: 6px; }
-.chapter-group small { float: right; color: var(--muted); }
+.chapter-group > summary > small {
+  min-width: 5ch; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted);
+}
 .chapter-link {
   display: grid; grid-template-columns: 1rem minmax(0, 1fr); gap: .6rem; align-items: start; padding: .55rem .65rem; margin: .18rem 0 .18rem .45rem;
   text-decoration: none; border-radius: 6px; color: var(--muted); font-size: .85rem; line-height: 1.45;
