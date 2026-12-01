@@ -875,7 +875,7 @@
       </details>
       <details class="chapter-group"><summary>Работа с историей и origin<small>0 / 4</small></summary>
         <a class="chapter-link" href="#g07"><span class="read-mark" aria-hidden="true"></span><span>07 · Отмена изменений<span class="done" data-toc-done="g07"></span></span></a>
-        <a class="chapter-link" href="#g08"><span class="read-mark" aria-hidden="true"></span><span>08 · Rebase<span class="done" data-toc-done="g08"></span></span></a>
+        <a class="chapter-link" href="#g08"><span class="read-mark" aria-hidden="true"></span><span>08 · Rebase и merge<span class="done" data-toc-done="g08"></span></span></a>
         <a class="chapter-link" href="#g09"><span class="read-mark" aria-hidden="true"></span><span>09 · Stash<span class="done" data-toc-done="g09"></span></span></a>
         <a class="chapter-link" href="#g10"><span class="read-mark" aria-hidden="true"></span><span>10 · Удалённый репозиторий<span class="done" data-toc-done="g10"></span></span></a>
       </details>
@@ -885,7 +885,7 @@
         <a class="chapter-link" href="#g13"><span class="read-mark" aria-hidden="true"></span><span>13 · Тэги, worktree, секреты</span></a>
       </details>
       <p id="filter-empty" hidden>Совпадений нет</p>
-      <div class="guide-shortcuts"><a href="#how">Формат раздела</a><a href="#sandbox">Песочница Git</a></div>
+      <div class="guide-shortcuts"><a href="#how">Формат раздела</a><a href="#sandbox">Песочница Git</a><a href="#interview-questions">Вопросы на собеседовании</a></div>
     </nav>
   </div>
 </aside>
@@ -985,6 +985,7 @@
     </div>
     <div class="section-body">
       <p>Git хранит историю проекта в каталоге <code>.git</code> рядом с файлами. Изменение проходит три области: рабочий каталог, индекс и репозиторий.</p>
+      <p><strong>Коммит, ветка и сервер — разные вещи.</strong> Коммит описывает снимок отслеживаемых файлов, его родителя или родителей, автора и сообщение. Разницу строк Git вычисляет, сравнивая снимки. Ветка — имя, которое указывает на один коммит и двигается при новом коммите в этой ветке. <code>git commit</code> работает без сети: коллеги увидят новую историю на сервере только после <code>git push</code>.</p>
       <div class="code-block">рабочий каталог  --git add--&gt;  индекс  --git commit--&gt;  репозиторий</div>
       <ul>
         <li><strong>Рабочий каталог</strong> — файлы, которые лежат на диске прямо сейчас</li>
@@ -1132,7 +1133,7 @@ __pycache__/
         <tbody>
           <tr><td><code>HEAD</code></td><td>текущая позиция: обычно последний коммит текущей ветки</td></tr>
           <tr><td><code>HEAD~1</code>, <code>HEAD~2</code></td><td>на один и на два коммита назад по первому родителю</td></tr>
-          <tr><td><code>main</code>, <code>origin/main</code></td><td>последний коммит этой ветки</td></tr>
+          <tr><td><code>main</code>, <code>origin/main</code></td><td>вершина локальной ветки и последнее известное локально положение ветки на сервере; они могут различаться</td></tr>
           <tr><td><code>8f2d4c1</code></td><td>конкретный коммит по началу идентификатора</td></tr>
         </tbody>
       </table>
@@ -1217,7 +1218,7 @@ RETRIES = 2</span></div>
 
       <div class="step">
         <div class="step-title">Удаление веток</div>
-        <p><code>git branch -d имя</code> удаляет ветку и отказывается это делать, если её коммиты ещё никуда не влиты. <code>-D</code> удаляет в любом случае.</p>
+        <p><code>git branch -d имя</code> удаляет локальное имя ветки, а не файлы из соседних веток. Git проверяет, включена ли её вершина в настроенный upstream, а если его нет — в историю HEAD. <code>-D</code> отключает проверку влитости.</p>
         <div class="code-block"><span class="pr">$</span> git branch -d feature-timeout
 <span class="err">error: The branch 'feature-timeout' is not fully merged.
 If you are sure you want to delete it, run 'git branch -D feature-timeout'.</span></div>
@@ -1240,6 +1241,7 @@ If you are sure you want to delete it, run 'git branch -D feature-timeout'.</spa
     </div>
     <div class="section-body">
       <p><code>git merge ветка</code> вливает указанную ветку в текущую. Результат зависит от того, разошлись ли ветки.</p>
+      <p><strong>Направление имеет значение.</strong> Стою на <code>feature</code> и выполняю <code>git merge main</code>: обновляю свою ветку, а не выпускаю фичу в <code>main</code>. Чтобы включить фичу в основную ветку, получателем должна быть <code>main</code>. <a href="#merge-vs-rebase">Что изменится, если вместо merge выбрать rebase?</a></p>
 
       <div class="step">
         <div class="step-title">Fast-forward · ветка просто сдвигается</div>
@@ -1272,7 +1274,7 @@ Fast-forward
         </table>
       </div>
 
-      <div class="hl"><span class="hl-label">Что значит «влито»</span>Ветка считается влитой, если её последний коммит достижим из текущей. После fast-forward ветку можно удалять: её коммиты уже в main. Именно это проверяет <code>git branch -d</code>.</div>
+      <div class="hl"><span class="hl-label">Что значит «влито в main»</span>Начни от вершины main и пройди назад по родителям. Если так можно добраться до вершины feature, все её коммиты входят в историю main. Одинаковое содержимое файлов само по себе этого не доказывает: после <a href="#g12">squash merge</a> правки могут уже быть в main, а исходных коммитов в её истории нет.</div>
 
       <div class="task" data-task="g05-1"></div>
       <div class="task" data-task="g05-2"></div>
@@ -1288,7 +1290,7 @@ Fast-forward
       <span class="section-badge zero" data-chapter-badge="g06"></span>
     </div>
     <div class="section-body">
-      <p>Конфликт возникает, когда обе ветки изменили один и тот же участок файла относительно общего предка. Разные участки одного файла git объединяет сам.</p>
+      <p>Конфликт возникает, когда Git не может автоматически совместить изменения относительно общего предка. Например, обе ветки по-разному изменили одну строку или одна удалила файл, который другая отредактировала. Сам факт работы в одном файле ещё не означает конфликт.</p>
 
       <div class="step">
         <div class="step-title">Как выглядит конфликт</div>
@@ -1328,7 +1330,7 @@ TIMEOUT = 30</span>
         <p><code>git add</code> помечает файл разрешённым, <code>git commit</code> завершает слияние: с <code>--no-edit</code> git берёт своё сообщение вида <code>Merge branch '…'</code>. Если решение пока непонятно, <code>git merge --abort</code> возвращает репозиторий к состоянию до слияния.</p>
       </div>
 
-      <div class="hl orange"><span class="hl-label">Git проверяет только маркеры</span>После <code>git add</code> git считает конфликт разрешённым, потому что в индексе больше нет неразрешённых путей. Он не знает, осмысленный ли получился код: «оставить обе стороны» легко даёт дубль импорта или две несовместимые константы. Результат смотрят глазами и прогоняют тесты.</div>
+      <div class="hl orange"><span class="hl-label">Слияние без конфликтов не означает, что код работает</span>Одна ветка переименовала фикстуру, другая добавила тест со старым именем в новом файле. Текст объединился чисто, но тест не запустится. И при ручном разрешении <code>git add</code> лишь отмечает файл как разрешённый, даже если в нём остались маркеры. Проверь итоговый diff и запусти затронутые тесты.</div>
 
       <div class="task" data-task="g06-1"></div>
       <div class="task" data-task="g06-2"></div>
@@ -1344,7 +1346,7 @@ TIMEOUT = 30</span>
       <span class="section-badge zero" data-chapter-badge="g07"></span>
     </div>
     <div class="section-body">
-      <p>Сначала определяют, что именно отменяют: правку файла, содержимое индекса, последний коммит или коммит, который уже видят другие. Команды с похожими именами работают в разных областях.</p>
+      <p><strong>Reset или revert?</strong> Допустим, коммит C сломал тест, а до него был B. Если C только у меня и я хочу исправить его, <code>git reset --soft HEAD~1</code> передвинет мою ветку на B, а правки C останутся в индексе. Если C уже в общей ветке, <code>git revert C</code> (где C — хеш) добавит коммит с обратной правкой: история станет B → C → R. Коллегам не придётся перестраивать свои ветки. Для отмены незакоммиченной правки в одном файле передвигать ветку вообще не нужно: это задача <a href="#g02">restore</a>.</p>
       <table>
         <thead><tr><th>Команда</th><th>Что делает</th><th>Когда подходит</th></tr></thead>
         <tbody>
@@ -1390,10 +1392,10 @@ TIMEOUT = 30</span>
 <span class="out">3a2487b HEAD@{0}: reset: moving to HEAD~1
 9c4b2e1 HEAD@{1}: commit: raise timeout to 45
 3a2487b HEAD@{2}: checkout: moving from feature-timeout to main</span></div>
-        <p>Без <code>-n</code> выводится весь журнал, до самого первого коммита. Запись <code>HEAD@{1}</code> — это ссылка: <code>git reset --hard HEAD@{1}</code> вернёт ветку туда, где она была до reset.</p>
+        <p>Обычный <code>log</code> идёт от выбранной вершины по родителям, а <code>reflog</code> показывает, на что локальная ссылка указывала раньше. Записи со временем истекают. Чтобы вернуть потерянный коммит, найди его хеш в журнале, проверь через <code>git show &lt;хеш&gt;</code> и создай ссылку <code>git branch rescue &lt;хеш&gt;</code>. Рабочие файлы при этом не меняются.</p>
       </div>
 
-      <div class="hl red"><span class="hl-label">Граница восстановления</span>Reflog помнит коммиты, но не хранит то, что коммитом никогда не было. <code>git reset --hard</code> и <code>git restore</code> уничтожают незакоммиченные правки безвозвратно. Перед такими командами состояние сохраняют коммитом в черновую ветку или через stash.</div>
+      <div class="hl red"><span class="hl-label">Граница восстановления</span>Reflog хранит прежние положения ссылок, а не копии рабочего каталога. Не рассчитывай вернуть через него незакоммиченную правку, затёртую <code>git reset --hard</code> или <code>git restore</code>. Если работа ещё нужна, сначала сохрани её в черновой ветке коммитом или через stash.</div>
 
       <div class="task" data-task="g07-1"></div>
       <div class="task" data-task="g07-2"></div>
@@ -1407,18 +1409,24 @@ TIMEOUT = 30</span>
   <section class="section" id="g08">
     <div class="section-header">
       <span class="section-num">08</span>
-      <span class="section-title">Rebase: линейная история</span>
+      <span class="section-title">Rebase: чем отличается от merge</span>
       <span class="section-badge zero" data-chapter-badge="g08"></span>
     </div>
     <div class="section-body">
-      <p><code>git rebase main</code> переносит коммиты текущей ветки так, будто они были сделаны от свежего main. Коммиты не переезжают, а создаются заново: содержимое то же, идентификаторы другие.</p>
-      <div class="code-block">до:     A---B---C  main
-             \
-              D---E  feature
-
-после:  A---B---C  main
-                  \
-                   D'---E'  feature</div>
+      <p id="merge-vs-rebase"><strong>Чем merge отличается от rebase?</strong> При слиянии Git соединяет две линии истории, оставляя исходные коммиты на месте. При перебазировании Git берёт изменения из коммитов текущей ветки и применяет их по очереди поверх новой базы. Посмотрим на один репозиторий и два альтернативных решения.</p>
+      <p>Ты пишешь тесты корзины в <code>feature</code> (коммиты D и E). Пока ты работал, в <code>main</code> добавили новую фикстуру (C). Общий предок — B. В обоих вариантах ты стоишь на <code>feature</code> и хочешь проверить свои тесты с новой фикстурой.</p>
+      <div class="code-block">A---B---C  main
+     \
+      D---E  feature (HEAD)</div>
+      <p><strong>Вариант 1: <code>git merge main</code>.</strong> Git сравнит изменения от B до E и от B до C. Поскольку ветки разошлись, в <code>feature</code> появится M с двумя родителями: E и C. Коммиты D и E сохранят прежние хеши. По графу видно, что работа шла параллельно.</p>
+      <div class="code-block">A---B---C--------.    main: C
+     \            \
+      D---E--------M  feature: M</div>
+      <p><strong>Вариант 2: <code>git rebase main</code>.</strong> Из того же исходного состояния Git применит сначала правку D поверх C, затем правку E поверх результата. Получатся D′ и E′. Родитель входит в данные коммита, поэтому даже при тех же изменённых строках хеши будут другими. В обновлённой <code>feature</code> нет коммита слияния.</p>
+      <div class="code-block">A---B---C---D′---E′  feature (HEAD)
+        ^
+        main</div>
+      <p><strong>Как выбрать?</strong> Если коллега уже строит работу на E, merge добавит результат, не заменяя его основу. Если ветка твоя и ты готовишь её к ревью, rebase даст линейную последовательность изменений поверх актуальной базы. В этом примере без конфликтов итоговые файлы одинаковы, история разная. <strong>Ни одна из этих двух команд не сдвинула main:</strong> чтобы принять фичу, нужен отдельный шаг. После rebase, пока main остаётся на C, возможен <a href="#g05">fast-forward</a> до E′.</p>
 
       <div class="step">
         <div class="step-title">git rebase · перенести ветку на свежую базу</div>
@@ -1441,18 +1449,11 @@ error: could not apply 9c4b2e1... raise timeout to 45</span></div>
       </div>
 
       <div class="step">
-        <div class="step-title">Merge или rebase</div>
-        <table>
-          <thead><tr><th></th><th>merge</th><th>rebase</th></tr></thead>
-          <tbody>
-            <tr><td>История</td><td>сохраняет развилку и момент слияния</td><td>линейная, развилки не видно</td></tr>
-            <tr><td>Идентификаторы</td><td>прежние</td><td>новые: коммиты пересозданы</td></tr>
-            <tr><td>Чужие ветки</td><td>безопасно</td><td>ломает работу тем, кто уже скачал ветку</td></tr>
-          </tbody>
-        </table>
+        <div class="step-title">Будет ли конфликт при rebase, если он был при merge?</div>
+        <p>Оба способа могут потребовать решения. При обычном merge ты совмещаешь итог двух веток. При rebase Git останавливается на конкретном переносимом коммите, поэтому одну и ту же строку иногда приходится согласовывать несколько раз. <code>--skip</code> пропустит всю правку этого коммита: это не команда «принять разрешение».</p>
       </div>
 
-      <div class="hl red"><span class="hl-label">Правило</span>Rebase переписывает историю. Свою неопубликованную ветку переносить безопасно; общую ветку вроде main — нет: у остальных останется старая версия тех же коммитов, и следующий merge размножит их копии.</div>
+      <div class="hl red"><span class="hl-label">Если ветку уже опубликовали</span>После переписывания обычный push может быть отклонён: старая вершина на сервере не является предком новой. В личной ветке порядок обновления согласуют с командой (<a href="#g10">force-with-lease</a>); общую историю не переписывают за спиной коллег.</div>
 
       <div class="task" data-task="g08-1"></div>
       <div class="task" data-task="g08-2"></div>
@@ -1538,7 +1539,7 @@ nothing to commit, working tree clean</span></div>
 
       <div class="step">
         <div class="step-title">git pull · скачать и влить</div>
-        <p><code>git pull</code> = <code>fetch</code> + интеграция. По умолчанию это слияние, с флагом <code>--rebase</code> — перенос ваших коммитов поверх серверных, без коммита слияния.</p>
+        <p><code>git pull</code> сначала делает fetch, затем пытается обновить <em>текущую</em> ветку. <code>--ff-only</code> разрешает только перемотку и откажется, если истории разошлись. <code>--no-rebase</code> выбирает слияние, <code>--rebase</code> — перенос локальных коммитов. Поведение без флагов зависит от настроек и версии Git.</p>
         <div class="code-block"><span class="pr">$</span> git pull --rebase
 <span class="out">From git@git.shop.test:qa/shop-tests
    3a2487b..7f1c9d4  main       -&gt; origin/main
@@ -1562,7 +1563,7 @@ To git@git.shop.test:qa/shop-tests.git
         <p>Голый <code>--force</code> такой проверки не делает и затирает чужие коммиты, появившиеся после вашего fetch.</p>
       </div>
 
-      <div class="hl"><span class="hl-label">Fetch против pull</span>Fetch только обновляет представление о сервере: после него можно посмотреть <code>git log main..origin/main</code> и решить, сливать или переносить. Pull делает оба шага сразу, поэтому на общих ветках его поведение задают заранее: политика команды — merge или rebase.</div>
+      <div class="hl"><span class="hl-label">Почему push отклонён, хотя рабочий каталог чист?</span>«Чисто» отвечает на вопрос о файлах, а не об истории. Например, пока ты правил тест локально, коллега отправил другой коммит в ту же ветку. Обычный push не может просто переставить серверную ссылку: чужой коммит выпал бы из её истории. Если речь о main, после <code>git fetch origin</code> команда <code>git log main..origin/main</code> покажет коммиты только на серверной стороне, а <code>git log origin/main..main</code> — только на локальной. После согласованного merge или rebase проверь результат и повтори обычный push. Форсировать его для решения такого расхождения не нужно.</div>
 
       <div class="task" data-task="g10-1"></div>
       <div class="task" data-task="g10-2"></div>
@@ -1628,12 +1629,12 @@ To git@git.shop.test:qa/shop-tests.git
     </div>
     <div class="section-body">
       <p><strong>Интерактивный rebase</strong> <code>git rebase -i origin/main</code> открывает список коммитов, в котором каждый помечают действием: <code>reword</code> — поменять сообщение, <code>squash</code> и <code>fixup</code> — склеить с предыдущим, <code>drop</code> — выбросить, строки можно переставить. Все затронутые коммиты пересоздаются с новыми идентификаторами.</p>
-      <p><strong>Squash merge</strong> берёт итоговый diff ветки и кладёт в target одним коммитом: в основной ветке не остаётся истории отдельных коммитов ветки. Обычно это делает платформа при слиянии PR.</p>
+      <p><strong>Squash merge и rebase решают разные задачи.</strong> Допустим, в PR три коммита: новый тест, правка имени и исправление фикстуры. При squash merge в основной ветке появится один обычный коммит с общим результатом; исходные три не станут его предками. При обычном rebase эти три изменения переносятся по отдельности. Squash удобно откатывать целиком, а отдельные осмысленные коммиты удобнее разбирать по одному. В командной строке <code>git merge --squash</code> только подготавливает результат, коммит создают отдельно.</p>
       <div class="code-block">git rebase -i origin/main     <span class="cm"># переупорядочить, склеить, переименовать</span>
 git cherry-pick &lt;sha&gt;         <span class="cm"># перенести один коммит в текущую ветку</span>
 git revert -m 1 &lt;merge-sha&gt;   <span class="cm"># откат коммита слияния: 1 — основная сторона</span>
 git push --force-with-lease   <span class="cm"># отправить переписанную ветку</span></div>
-      <p><strong>Cherry-pick</strong> применяет изменение выбранного коммита поверх текущей ветки и создаёт новый коммит с новым идентификатором. Это удобно для backport и hotfix, но массовый перенос между ветками рождает расходящиеся истории и будущие конфликты.</p>
+      <p><strong>Когда нужен cherry-pick, а не merge?</strong> В <code>main</code> уже есть незавершённая фича и отдельно исправление расчёта скидки. В поддерживаемый релиз нужно только исправление. В релизной ветке <code>git cherry-pick &lt;хеш-фикса&gt;</code> применит правку выбранного коммита и запишет её поверх релизной истории; merge попытался бы включить и остальную историю main. Если фикс опирается на код новой фичи, перенос может пройти без текстовых конфликтов, но не работать. Проверять нужно на версии релиза.</p>
       <p><strong>Откат коммита слияния</strong> требует указать, какую сторону считать основной: <code>-m 1</code>. Выбор нельзя делать наугад — от него зависит, какие изменения окажутся отменёнными.</p>
 
       <p style="margin-top:24px;"><strong style="color:#fff;font-size:15px;">Поиск по истории</strong></p>
@@ -1680,6 +1681,27 @@ git show v2.4.0</div>
 
       <div class="hl red"><span class="hl-label">Секрет попал в репозиторий</span>Удаление файла новым коммитом не убирает значение из истории: оно остаётся в старых коммитах, у всех, кто клонировал репозиторий, и в кэшах хостинга. Порядок действий: немедленно отозвать и перевыпустить секрет, затем при необходимости переписать историю согласованным инструментом вроде <code>git filter-repo</code>, обновить удалённый репозиторий и скоординировать обновление клонов. Переписывание истории не заменяет ротацию.</div>
       <div class="hl purple"><span class="hl-label">Каверзный вопрос</span>«После ручного разрешения конфликта git разрешил продолжить — значит, всё правильно?» — Нет. Git знает только, что в индексе не осталось неразрешённых путей. Смысл результата он не проверяет: нужно прочитать итоговый diff, собрать проект и прогнать релевантные тесты до <code>--continue</code> или коммита.</div>
+    </div>
+  </section>
+
+  <section class="section" id="interview-questions">
+    <div class="section-header">
+      <span class="section-num">?</span>
+      <span class="section-title">Вопросы на собеседовании</span>
+    </div>
+    <div class="section-body">
+      <ul>
+        <li>Что попадёт в коммит, если изменить файл, выполнить git add и снова отредактировать тот же файл?</li>
+        <li>Что такое ветка и HEAD? Почему локальная main и origin/main могут указывать на разные коммиты?</li>
+        <li>Чем merge отличается от rebase? Что станет с коммитами и какую команду выберешь для общей ветки?</li>
+        <li>Всегда ли merge создаёт коммит слияния? При каком условии возможен fast-forward?</li>
+        <li>Что делать при конфликте во время merge и во время rebase? Почему даже чистое слияние нужно проверить тестами?</li>
+        <li>Чем fetch отличается от pull и что делать, если push отклонён после изменений коллеги?</li>
+        <li>Чем reset отличается от revert? Как отменишь ошибку, уже попавшую в общую ветку?</li>
+        <li>Как найти и сохранить локальный коммит, который после reset больше не виден в обычном git log?</li>
+        <li>Чем squash merge отличается от обычного rebase, если в ветке несколько коммитов?</li>
+        <li>Как перенести в релизную ветку одно исправление, не забрав соседнюю фичу?</li>
+      </ul>
     </div>
   </section>
 
