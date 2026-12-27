@@ -264,6 +264,11 @@
   .code-block .st { color: #f0a050; }
   .code-block .hdr { color: #c79af5; }
   .code-block .val { color: #5de0b0; }
+  #asyncio h3 { margin: 1.5rem 0 .5rem; font-size: 1.15rem; line-height: 1.4; }
+  #asyncio nav { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: 1rem; }
+  #asyncio a { color: var(--accent); }
+  #asyncio code { overflow-wrap: anywhere; }
+  #asyncio .code-block { margin-bottom: .85rem; }
 
   /* ─── HIGHLIGHTS ─── */
   .hl {
@@ -471,13 +476,14 @@
     <a href="#oop">04 · ООП в Python</a>
     <a href="#str-regex">05 · Строки и регулярные выражения</a>
     <a href="#diffs">06 · Частые вопросы «в чём разница»</a>
-    <a href="#concurrency">07 · GIL, потоки и async</a>
-    <a href="#qa-python">08 · Python для QA-фреймворка</a>
-    <a href="#complexity">09 · Сложность (Big O)</a>
-    <a href="#strings">10 · Задачи: строки</a>
-    <a href="#collections">11 · Задачи: коллекции</a>
-    <a href="#quality">12 · Качество кода и тестирование</a>
-    <a href="#real-tasks">13 · Реальные задачи с собеса</a>
+    <a href="#concurrency">07 · GIL, потоки и процессы</a>
+    <a href="#asyncio">08 · asyncio и асинхронность в автотестах</a>
+    <a href="#qa-python">09 · Python для QA-фреймворка</a>
+    <a href="#complexity">10 · Сложность (Big O)</a>
+    <a href="#strings">11 · Задачи: строки</a>
+    <a href="#collections">12 · Задачи: коллекции</a>
+    <a href="#quality">13 · Качество кода и тестирование</a>
+    <a href="#real-tasks">14 · Реальные задачи с собеса</a>
   </div>
   </div>
 </aside>
@@ -489,7 +495,7 @@
 
   <div class="header">
     <h1>Python</h1>
-    <p>// 13 подтем · синтаксис, QA-практика, regex, задачи</p>
+    <p>// 14 подтем · синтаксис, asyncio, QA-практика, regex, задачи</p>
   </div>
 
   <!-- ─────── 01. СТРУКТУРЫ ДАННЫХ ─────── -->
@@ -1471,11 +1477,11 @@ arr.extend([<span class="val">3</span>, <span class="val">4</span>])   <span cla
     </div>
   </section>
 
-  <!-- ─────── 07. GIL, ПОТОКИ И ASYNC ─────── -->
+  <!-- ─────── 07. GIL, ПОТОКИ И ПРОЦЕССЫ ─────── -->
   <section class="section" id="concurrency">
     <div class="section-header">
       <span class="section-num">07</span>
-      <span class="section-title">GIL, потоки и async</span>
+      <span class="section-title">GIL, потоки и процессы</span>
       <span class="section-badge">concurrency</span>
     </div>
     <div class="section-body">
@@ -1491,35 +1497,12 @@ arr.extend([<span class="val">3</span>, <span class="val">4</span>])   <span cla
         <tbody>
           <tr><td><strong>threading</strong> (потоки)</td><td>нет</td><td>I/O-bound: HTTP-запросы, файлы, БД</td><td>дёшево, но общая память → гонки</td></tr>
           <tr><td><strong>multiprocessing</strong> (процессы)</td><td><strong>да</strong> — у каждого процесса свой GIL</td><td>CPU-bound: вычисления, обработка данных</td><td>дорого: своя память, накладные на запуск и передачу данных</td></tr>
-          <tr><td><strong>asyncio</strong> (корутины)</td><td>не нужно — всё в одном потоке</td><td>много одновременных сетевых операций</td><td>нужен async-совместимый код целиком</td></tr>
+          <tr><td><strong>asyncio</strong> (корутины)</td><td>цикл событий работает в одном потоке</td><td>много одновременных сетевых операций</td><td>блокирующие вызовы задерживают остальные задачи</td></tr>
         </tbody>
       </table>
       <div class="hl"><span class="hl-label">Правило выбора</span><strong>CPU-bound → процессы. I/O-bound → потоки или asyncio.</strong> Это ответ на вопрос «как ускорить скрипт», и он же объясняет, почему <code>pytest-xdist</code> раскидывает тесты по <strong>процессам</strong> (<code>-n 4</code>), а не по потокам: процессы дают и настоящий параллелизм, и изоляцию — упавший тест не уронит соседей.</div>
 
-      <p><strong>asyncio — синхронно vs асинхронно.</strong> Корутина на <code>await</code> добровольно отдаёт управление циклу событий, и тот запускает следующую задачу. Один поток, но пока одни запросы «в полёте», выполняются другие:</p>
-      <div class="code-block"><span class="cm"># синхронно: 100 запросов по 1 сек = ~100 сек</span>
-<span class="kw">for</span> url <span class="kw">in</span> urls:
-    requests.<span class="fn">get</span>(url)
-
-<span class="cm"># асинхронно: те же 100 запросов ≈ 1–2 сек</span>
-<span class="kw">import</span> asyncio, httpx
-
-<span class="kw">async def</span> <span class="fn">fetch</span>(client, url):
-    r = <span class="kw">await</span> client.<span class="fn">get</span>(url)      <span class="cm"># await = «жду, работайте пока без меня»</span>
-    <span class="kw">return</span> r.status_code
-
-<span class="kw">async def</span> <span class="fn">main</span>():
-    <span class="kw">async with</span> httpx.<span class="fn">AsyncClient</span>() <span class="kw">as</span> client:
-        <span class="kw">return</span> <span class="kw">await</span> asyncio.<span class="fn">gather</span>(*[<span class="fn">fetch</span>(client, u) <span class="kw">for</span> u <span class="kw">in</span> urls])
-
-asyncio.<span class="fn">run</span>(<span class="fn">main</span>())</div>
-      <ul>
-        <li><code>async def</code> — объявляет корутину; вызов <em>не</em> запускает её, а возвращает объект корутины</li>
-        <li><code>await</code> — ждать результат, отдав управление на это время</li>
-        <li><code>asyncio.gather()</code> — запустить пачку задач одновременно и дождаться всех</li>
-        <li><code>asyncio.run()</code> — точка входа, запускает цикл событий</li>
-      </ul>
-      <div class="hl orange"><span class="hl-label">Главная ошибка в async</span>Одна <strong>блокирующая</strong> строка внутри корутины останавливает весь цикл событий, и вся асинхронность пропадает. Классика: <code>time.sleep(1)</code> вместо <code>await asyncio.sleep(1)</code> или <code>requests.get()</code> вместо <code>httpx.AsyncClient</code>. Правило: внутри <code>async def</code> все операции ввода-вывода должны быть <code>await</code>-совместимыми.</div>
+      <p>Как устроен цикл событий, когда запросы можно совместить и как дождаться результата в pytest, разбираем в <a href="#asyncio" style="color:var(--accent)">главе 08 про asyncio и асинхронность в автотестах</a>.</p>
       <p><strong>Concurrency vs parallelism.</strong> Concurrency означает, что несколько задач продвигаются с перекрытием во времени, переключаясь в точках ожидания. Parallelism — физически одновременное исполнение на разных ядрах или процессорах. <code>asyncio</code> обычно даёт concurrency в одном потоке, а не CPU-параллелизм.</p>
 
 
@@ -1527,7 +1510,7 @@ asyncio.<span class="fn">run</span>(<span class="fn">main</span>())</div>
       <ul>
         <li><strong>Параллельный прогон тестов</strong> — <code>pytest -n 4</code> (<code>pytest-xdist</code>): процессы, поэтому тесты обязаны быть изолированы (свои данные, никакого общего состояния)</li>
         <li><strong>Пачка API-запросов</strong> — подготовить 500 сущностей для теста: <code>ThreadPoolExecutor</code> или <code>asyncio</code> вместо цикла на 10 минут</li>
-        <li><strong>Нагрузочные и WebSocket-тесты</strong> — держать сотни соединений одним процессом умеет только async</li>
+        <li><strong>WebSocket-тесты</strong> — с помощью asyncio один процесс может ждать сообщения сразу от многих клиентов</li>
         <li><strong>Гонки в собственных тестах</strong> — общая фикстура, один тестовый юзер на всех, счётчик без блокировки: типичная причина flaky при параллельном запуске</li>
       </ul>
       <div class="code-block"><span class="cm"># простой параллелизм без asyncio — для I/O достаточно</span>
@@ -1537,7 +1520,8 @@ asyncio.<span class="fn">run</span>(<span class="fn">main</span>())</div>
     results = <span class="fn">list</span>(pool.<span class="fn">map</span>(create_user, payloads))</div>
 
       <p><strong>Race condition возможна и в одном event loop.</strong> Если две корутины проверили пустой кэш и обе дошли до <code>await</code>, они могут одновременно запустить одну дорогую загрузку. Решение — блокировка на ключ или хранение общей выполняющейся задачи; после захвата блокировки кэш проверяют повторно.</p>
-      <div class="code-block"><span class="kw">from</span> collections <span class="kw">import</span> defaultdict
+      <div class="code-block"><span class="kw">import</span> asyncio
+<span class="kw">from</span> collections <span class="kw">import</span> defaultdict
 
 locks = <span class="fn">defaultdict</span>(asyncio.Lock)
 
@@ -1558,10 +1542,206 @@ locks = <span class="fn">defaultdict</span>(asyncio.Lock)
     </div>
   </section>
 
+  <!-- ─────── 08. ASYNCIO И АСИНХРОННОСТЬ В АВТОТЕСТАХ ─────── -->
+  <section class="section" id="asyncio">
+    <div class="section-header">
+      <span class="section-num">08</span>
+      <span class="section-title">asyncio и асинхронность в автотестах</span>
+      <span class="section-badge">Python 3.11+</span>
+    </div>
+    <div class="section-body">
+      <p>Тест отправил запрос на формирование отчёта, получил <code>202 Accepted</code> и сразу проверил количество строк. Иногда проверка падает. Поможет ли <code>await client.post(...)</code>? Он дождётся HTTP-ответа. Чтобы узнать, когда отчёт будет готов, нужен ещё один сигнал от сервиса.</p>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-title">Асинхронный код теста</div>
+          <strong>Что может делать тест, пока ждёт?</strong> Библиотека <code>asyncio</code> позволяет одному потоку обслуживать несколько задач. Пока один запрос ждёт ответа, можно отправить другой или читать сообщения из WebSocket.
+        </div>
+        <div class="card">
+          <div class="card-title">Асинхронная обработка в продукте</div>
+          <strong>Как узнать, что операция завершена?</strong> Сервер может принять задачу в очередь и вернуть её ID. Итог проверяют по статусу, событию или видимому результату. Такой сценарий можно проверить и синхронным тестом.
+        </div>
+      </div>
+      <nav aria-label="В этой главе про asyncio">
+        <a href="#async-loop">Как работает await</a>
+        <a href="#async-tasks">Конкурентные запросы</a>
+        <a href="#async-pytest">Пример на pytest</a>
+        <a href="#async-mock">AsyncMock</a>
+        <a href="#async-interview">Вопросы на собеседовании</a>
+      </nav>
+
+      <h3 id="async-loop">Как работают async def и await</h3>
+      <p>При синхронном вызове <code>requests.get(url)</code> поток ждёт, пока функция вернёт ответ или выбросит исключение. <strong>Асинхронность</strong> позволяет приостановить выполнение одной операции на время ожидания и в том же потоке продвинуть другие. В Python для этого есть стандартная библиотека <code>asyncio</code>.</p>
+      <ul>
+        <li><strong>Корутина.</strong> Вызов функции <code>async def read(...)</code> из примера ниже создаёт объект корутины. Тело начнёт выполняться, когда корутину начнут ожидать через <code>await</code> или запланируют как задачу.</li>
+        <li><strong>Задача (Task).</strong> <code>task = asyncio.create_task(read("A", 0.2))</code> планирует выполнение корутины. Можно продолжить работу, а позже через <code>await task</code> получить результат или исключение. Сохрани ссылку на задачу и дождись её завершения до конца теста.</li>
+        <li><strong>Цикл событий (event loop).</strong> Выполняет готовые задачи по очереди, отслеживает таймеры и готовность ввода-вывода. Когда результата ещё нет, <code>await</code> позволяет приостановить текущую задачу. Если результат уже готов, переключения может не быть.</li>
+      </ul>
+      <p>После <code>await</code> нужен объект, который можно ожидать (<em>awaitable</em>). Подойдут корутина, задача или <code>Future</code> — объект, в который позже запишут результат либо исключение. В HTTPX пишем <code>response = await client.get(url)</code> для асинхронного клиента. У уже полученного ответа метод <code>response.json()</code> синхронный. Если он вернёт словарь, попытка применить к нему <code>await</code> вызовет <code>TypeError</code>.</p>
+      <p><strong>Попробуй предсказать порядок вывода.</strong> Сохрани пример в <code>demo.py</code> и запусти <code>python demo.py</code>. Паузы здесь имитируют ответы двух независимых сервисов.</p>
+      <div class="code-block" id="async-demo"><span class="kw">import</span> asyncio
+
+<span class="kw">async</span> <span class="kw">def</span> <span class="fn">read</span>(name, delay):
+    <span class="fn">print</span>(<span class="st">"start"</span>, name)
+    <span class="kw">await</span> asyncio.<span class="fn">sleep</span>(delay)  <span class="cm"># имитация ожидания сети</span>
+    <span class="fn">print</span>(<span class="st">"done"</span>, name)
+    <span class="kw">return</span> name
+
+<span class="kw">async</span> <span class="kw">def</span> <span class="fn">main</span>():
+    <span class="kw">await</span> <span class="fn">read</span>(<span class="st">"A"</span>, <span class="val">0.2</span>)
+    <span class="kw">await</span> <span class="fn">read</span>(<span class="st">"B"</span>, <span class="val">0.1</span>)
+
+    result = <span class="kw">await</span> asyncio.<span class="fn">gather</span>(<span class="fn">read</span>(<span class="st">"A"</span>, <span class="val">0.2</span>), <span class="fn">read</span>(<span class="st">"B"</span>, <span class="val">0.1</span>))
+    <span class="fn">print</span>(result)
+
+asyncio.<span class="fn">run</span>(<span class="fn">main</span>())</div>
+      <p>В первой паре вызовов <code>start B</code> появится только после <code>done A</code>. Ожидания займут примерно 0,3 с. Во второй паре обе задачи стартуют до завершения первой. Обычно B закончит раньше, а суммарное время будет около 0,2 с. Результат всё равно будет <code>['A', 'B']</code>. Функция <code>gather</code> сохраняет порядок аргументов.</p>
+      <div class="hl orange"><span class="hl-label">Что блокирует цикл</span>Вызовы <code>time.sleep(1)</code> и <code>requests.get(...)</code> занимают поток цикла событий. Пока вызов не вернётся, другие задачи в этом потоке тоже стоят. Используй <code>await asyncio.sleep(1)</code> и <code>httpx.AsyncClient</code>. Синхронный клиент для ввода-вывода, который можно безопасно вызвать в другом потоке, допустимо обернуть в <code>await asyncio.to_thread(client.get, url)</code>.</div>
+
+      <h3 id="async-tasks">Какие шаги можно выполнять конкурентно</h3>
+      <p>Создание заказа зависит от ID пользователя. Сначала дождись <code>create_user()</code>, затем передай ID в <code>create_order(user_id)</code>. Профили уже созданных пользователей можно читать независимо. Выбор инструмента зависит в том числе от того, что должно произойти при ошибке одного запроса.</p>
+      <ul>
+        <li><strong>asyncio.gather</strong> удобно использовать, когда нужны результаты в порядке входных данных. По умолчанию первое исключение сразу попадёт в вызывающий код, остальные задачи могут продолжить работу. С <code>return_exceptions=True</code> исключения попадут в список результатов. Проверь каждый элемент, иначе тест может пропустить ошибку.</li>
+        <li><strong>asyncio.TaskGroup</strong> подходит, если для продолжения нужны все результаты. При обычном исключении в одной задаче группа запрашивает отмену остальных, дожидается их завершения и поднимает собранные ошибки в <code>ExceptionGroup</code>. Это удобно, когда все запросы используют клиент, который закроется после выхода из теста.</li>
+      </ul>
+      <p>Пример функции подготовки данных для <code>httpx.AsyncClient</code> с заданным <code>base_url</code>. Пусть тесту нужны 50 профилей, а стенд допускает пять одновременных запросов от этого теста.</p>
+      <div class="code-block" id="async-batch"><span class="kw">import</span> asyncio
+
+<span class="kw">async</span> <span class="kw">def</span> <span class="fn">get_users</span>(client, ids):
+    slots = asyncio.<span class="fn">Semaphore</span>(<span class="val">5</span>)
+
+    <span class="kw">async</span> <span class="kw">def</span> <span class="fn">get_one</span>(user_id):
+        <span class="kw">async</span> <span class="kw">with</span> slots:
+            response = <span class="kw">await</span> client.<span class="fn">get</span>(<span class="st">f"/users/{user_id}"</span>)
+            response.<span class="fn">raise_for_status</span>()
+            user = response.<span class="fn">json</span>()
+            <span class="kw">assert</span> user[<span class="st">"id"</span>] == user_id
+            <span class="kw">return</span> user
+
+    <span class="kw">async</span> <span class="kw">with</span> asyncio.<span class="fn">TaskGroup</span>() <span class="kw">as</span> group:
+        tasks = [group.<span class="fn">create_task</span>(<span class="fn">get_one</span>(uid)) <span class="kw">for</span> uid <span class="kw">in</span> ids]
+
+    <span class="kw">return</span> [task.<span class="fn">result</span>() <span class="kw">for</span> task <span class="kw">in</span> tasks]</div>
+      <p>Вызов <code>await get_users(client, range(1, 51))</code> создаст 50 задач. Семафор пропустит внутрь блока до пяти задач одновременно. Как только одна выйдет, место сможет занять следующая. Это ограничение одновременных операций. Чтобы выдержать лимит запросов в секунду, дополнительно контролируй частоту отправки. У каждого процесса <a href="pytest.html#run">pytest-xdist</a> будет свой семафор.</p>
+      <p>При отмене задача получает <code>asyncio.CancelledError</code> в ближайшей точке, где возможна отмена. Освобождай ресурсы через <code>async with</code> или <code>finally</code>. Если перехватил отмену для очистки, пробрось её дальше через <code>raise</code>. Запрос, который уже дошёл до сервера, может успеть изменить данные даже после отмены. Такие данные нужно убрать отдельно.</p>
+
+      <h3 id="async-pytest">Как проверить фоновую операцию с pytest-asyncio</h3>
+      <p><strong>Условие.</strong> По контракту <code>POST /reports</code> отвечает <code>202</code> и возвращает ID отчёта. Затем <code>GET /reports/{id}</code> сообщает статус. Допустимые промежуточные состояния — <code>queued</code> и <code>running</code>. В состоянии <code>ready</code> ожидаем три строки для нашего набора данных. При <code>failed</code> дальнейшее ожидание бесполезно.</p>
+      <p><strong>Как запустить.</strong> Скопируй следующие три блока Python по порядку в один файл <code>test_reports.py</code>. В окружении с Python 3.11 или новее установи зависимости и запусти тесты.</p>
+      <div class="code-block">python -m pip install pytest "pytest-asyncio&gt;=1,&lt;2" httpx
+python -m pytest -q -o asyncio_default_fixture_loop_scope=function test_reports.py</div>
+      <p>Параметр <code>-o</code> задаёт для асинхронных фикстур область цикла событий по умолчанию на время запуска. Значение <code>function</code> подходит для нашего клиента, который создаётся заново для каждого теста.</p>
+
+      <p><strong>1. Ждём выполнения условия.</strong> Периодический опрос статуса называют polling. Проверяем сразу, затем повторяем чтение только для промежуточных состояний. Один таймаут ограничивает всё ожидание, включая запросы и паузы.</p>
+      <div class="code-block" id="async-poll"><span class="kw">import</span> asyncio
+<span class="kw">from</span> unittest.mock <span class="kw">import</span> AsyncMock
+
+<span class="kw">import</span> httpx
+<span class="kw">import</span> pytest
+<span class="kw">import</span> pytest_asyncio
+
+
+<span class="kw">async</span> <span class="kw">def</span> <span class="fn">wait_ready</span>(get_report, report_id, *, timeout=<span class="val">5</span>, interval=<span class="val">0.1</span>):
+    last = <span class="val">None</span>
+    deadline = asyncio.<span class="fn">timeout</span>(timeout)
+    <span class="kw">try</span>:
+        <span class="kw">async</span> <span class="kw">with</span> deadline:
+            <span class="kw">while</span> <span class="val">True</span>:
+                report = <span class="kw">await</span> <span class="fn">get_report</span>(report_id)
+                <span class="kw">assert</span> report[<span class="st">"id"</span>] == report_id
+                last = report[<span class="st">"status"</span>]
+                <span class="kw">if</span> last == <span class="st">"ready"</span>:
+                    <span class="kw">return</span> report
+                <span class="kw">if</span> last <span class="kw">not</span> <span class="kw">in</span> {<span class="st">"queued"</span>, <span class="st">"running"</span>}:
+                    <span class="kw">raise</span> <span class="fn">AssertionError</span>(<span class="st">f"{report_id}: status={last!r}"</span>)
+                <span class="kw">await</span> asyncio.<span class="fn">sleep</span>(interval)
+    <span class="kw">except</span> TimeoutError <span class="kw">as</span> exc:
+        <span class="kw">if</span> <span class="kw">not</span> deadline.<span class="fn">expired</span>():
+            <span class="kw">raise</span>
+        <span class="kw">raise</span> <span class="fn">AssertionError</span>(
+            <span class="st">f"{report_id}: timeout={timeout}s, last={last!r}"</span>
+        ) <span class="kw">from</span> exc</div>
+      <p>Одна пауза в пять секунд замедлит быстрый сценарий, а при задержке сервиса тест всё равно может упасть. Здесь готовый отчёт вернётся при первом успешном чтении. При неизвестном статусе или чужом ID проверка упадёт сразу. Если истекло время, в сообщении останутся ID и последний статус. Проверка <code>deadline.expired()</code> помогает отличить истечение общего срока от <code>TimeoutError</code> внутри клиента.</p>
+
+      <p><strong>2. Проверяем успешный сценарий.</strong> В <a href="pytest.html#fixtures">фикстуре</a> создаём HTTP-клиент. Для локального запуска <code>httpx.MockTransport</code> подставляет ответы сервиса. Первый GET вернёт <code>queued</code>, второй — <code>ready</code>. В конце теста проверяем содержимое отчёта.</p>
+      <div class="code-block" id="async-fixture"><span class="hdr">@pytest_asyncio.fixture</span>
+<span class="kw">async</span> <span class="kw">def</span> <span class="fn">client</span>():
+    states = <span class="fn">iter</span>([<span class="st">"queued"</span>, <span class="st">"ready"</span>])
+
+    <span class="kw">def</span> <span class="fn">respond</span>(request):
+        <span class="kw">if</span> request.method == <span class="st">"POST"</span> <span class="kw">and</span> request.url.path == <span class="st">"/reports"</span>:
+            <span class="kw">return</span> httpx.<span class="fn">Response</span>(<span class="val">202</span>, json={<span class="st">"id"</span>: <span class="st">"r1"</span>})
+        <span class="kw">assert</span> request.method == <span class="st">"GET"</span>
+        <span class="kw">assert</span> request.url.path == <span class="st">"/reports/r1"</span>
+        body = {<span class="st">"id"</span>: <span class="st">"r1"</span>, <span class="st">"status"</span>: <span class="fn">next</span>(states)}
+        <span class="kw">if</span> body[<span class="st">"status"</span>] == <span class="st">"ready"</span>:
+            body[<span class="st">"rows"</span>] = <span class="val">3</span>
+        <span class="kw">return</span> httpx.<span class="fn">Response</span>(<span class="val">200</span>, json=body)
+
+    <span class="kw">async</span> <span class="kw">with</span> httpx.<span class="fn">AsyncClient</span>(
+        base_url=<span class="st">"https://api.test"</span>,
+        transport=httpx.<span class="fn">MockTransport</span>(respond),
+        timeout=<span class="val">2.0</span>,
+    ) <span class="kw">as</span> api:
+        <span class="kw">yield</span> api
+
+
+<span class="hdr">@pytest.mark.asyncio</span>
+<span class="kw">async</span> <span class="kw">def</span> <span class="fn">test_report</span>(client):
+    accepted = <span class="kw">await</span> client.<span class="fn">post</span>(<span class="st">"/reports"</span>)
+    <span class="kw">assert</span> accepted.status_code == <span class="val">202</span>
+    report_id = accepted.<span class="fn">json</span>()[<span class="st">"id"</span>]
+
+    <span class="kw">async</span> <span class="kw">def</span> <span class="fn">get_report</span>(rid):
+        response = <span class="kw">await</span> client.<span class="fn">get</span>(<span class="st">f"/reports/{rid}"</span>)
+        <span class="kw">assert</span> response.status_code == <span class="val">200</span>
+        <span class="kw">return</span> response.<span class="fn">json</span>()
+
+    report = <span class="kw">await</span> <span class="fn">wait_ready</span>(get_report, report_id)
+    <span class="kw">assert</span> report[<span class="st">"rows"</span>] == <span class="val">3</span></div>
+      <p>Этот тест проверяет клиентскую логику на заданной последовательности ответов. Чтобы проверить реальную обработку, убери <code>transport</code> и функцию <code>respond</code>, укажи адрес стенда, настрой авторизацию и подготовь данные с известным результатом. Предусмотри удаление созданного отчёта после проверки.</p>
+      <ul>
+        <li><strong>Кто запускает цикл?</strong> В самостоятельном скрипте точкой входа служит <code>asyncio.run(main())</code>. В отмеченном тесте цикл уже запущен плагином <code>pytest-asyncio</code>. Вложенный вызов <code>asyncio.run()</code> в том же потоке приведёт к <code>RuntimeError</code>.</li>
+        <li><strong>Зачем два декоратора?</strong> В режиме <code>strict</code> плагин распознаёт тест по <code>@pytest.mark.asyncio</code>, а асинхронную фикстуру по <code>@pytest_asyncio.fixture</code>. В режиме <code>asyncio_mode = auto</code> маркер добавляется автоматически, для фикстуры достаточно <code>@pytest.fixture</code>.</li>
+        <li><strong>Когда закроется клиент?</strong> Фикстура отдаёт его тесту через <code>yield</code>. При завершении теста, в том числе после упавшего assert, выход из <code>async with</code> закрывает клиент. В рамках теста запросы используют один клиент и при работе с сетью могут переиспользовать соединения.</li>
+        <li><strong>Зачем два таймаута?</strong> В реальном HTTP-клиенте <code>timeout=2.0</code> ограничивает отдельные ожидания, например подключение и получение очередной порции данных. <code>asyncio.timeout(5)</code> задаёт общий срок для опроса после POST. Значения подбирают по требованиям сервиса. Сетевые ошибки, неожиданные HTTP-коды и ошибки разбора JSON в этом примере сразу прерывают проверку.</li>
+      </ul>
+
+      <h3 id="async-mock">Как проверить ошибку и таймаут с AsyncMock</h3>
+      <p><strong>3. Проверяем саму функцию ожидания.</strong> Вместо HTTP-клиента передаём <a href="pytest.html#mocks">мок</a> асинхронной функции. В первом тесте важно, чтобы после <code>failed</code> не было второго запроса. Во втором проверяем, что при таймауте видно, на каком отчёте и статусе остановился тест.</p>
+      <div class="code-block" id="async-mock-tests"><span class="hdr">@pytest.mark.asyncio</span>
+<span class="kw">async</span> <span class="kw">def</span> <span class="fn">test_failed_report_stops_polling</span>():
+    get_report = <span class="fn">AsyncMock</span>(return_value={<span class="st">"id"</span>: <span class="st">"r2"</span>, <span class="st">"status"</span>: <span class="st">"failed"</span>})
+
+    <span class="kw">with</span> pytest.<span class="fn">raises</span>(AssertionError, match=<span class="st">"failed"</span>):
+        <span class="kw">await</span> <span class="fn">wait_ready</span>(get_report, <span class="st">"r2"</span>)
+
+    get_report.<span class="fn">assert_awaited_once_with</span>(<span class="st">"r2"</span>)
+
+
+<span class="hdr">@pytest.mark.asyncio</span>
+<span class="kw">async</span> <span class="kw">def</span> <span class="fn">test_timeout_shows_last_status</span>():
+    get_report = <span class="fn">AsyncMock</span>(return_value={<span class="st">"id"</span>: <span class="st">"r3"</span>, <span class="st">"status"</span>: <span class="st">"running"</span>})
+
+    <span class="kw">with</span> pytest.<span class="fn">raises</span>(AssertionError, match=<span class="st">"r3: timeout=.*last='running'"</span>):
+        <span class="kw">await</span> <span class="fn">wait_ready</span>(get_report, <span class="st">"r3"</span>, timeout=<span class="val">0</span>)</div>
+      <p><code>assert_called_once_with</code> проверяет вызов функции. Даже забыв <code>await</code>, можно создать объект корутины и пройти такую проверку. <code>assert_awaited_once_with</code> проверяет, что мок действительно ожидали один раз с указанным аргументом.</p>
+      <p>Здесь <code>timeout=0</code> планирует отмену на следующий оборот цикла. Мок с готовым <code>return_value</code> сразу отдаёт <code>running</code>, затем задача приостанавливается на <code>asyncio.sleep</code>. Благодаря этому проверка не тратит пять секунд. При запуске всего файла ожидай <code>3 passed</code>.</p>
+
+      <h3 id="async-interview">Вопросы на собеседовании</h3>
+      <p><strong>Ускорятся ли все тесты, если заменить def на async def?</strong> По умолчанию pytest-asyncio выполняет тесты последовательно. Конкурентность появляется внутри сценария, когда есть несколько запланированных задач. Для распределения независимых тестов по процессам используют pytest-xdist. Если шаги зависят друг от друга и клиент синхронный, усложнять такой тест обычно незачем.</p>
+      <p><strong>Как проверить событие в Kafka или WebSocket?</strong> Сначала подготовь подписку и убедись, что получатель готов, иначе можно пропустить быстрое событие. Затем выполни действие и жди сообщение с ID своей операции в пределах общего таймаута. Проверь тип события, данные и ожидаемое изменение в системе. Закрой подписку даже при ошибке. Подробнее в главах про <a href="api.html#brokers">брокеры сообщений</a> и <a href="api.html#realtime">обмен в реальном времени</a>.</p>
+      <p><strong>Почему тест проходит отдельно, а в наборе падает с Event loop is closed?</strong> Проверь, где создан и закрыт клиент или пул соединений. По умолчанию у каждого теста свой цикл. Если ресурс привязан к уже закрытому циклу, его повторное использование может привести к ошибке. Начни с фикстуры на один тест. Для общего ресурса согласуй <code>loop_scope</code> фикстуры и тестов. Область цикла фикстуры должна быть не уже её <code>scope</code>.</p>
+      <p><strong>Как воспроизвести гонку при двух запросах?</strong> Например, для проверки повторной отправки заказа создай две задачи с одним ключом идемпотентности. Пусть обе ждут на одном барьере <code>asyncio.Barrier(2)</code> перед отправкой. Ограничь время ожидания через <code>asyncio.timeout</code>. Проверь оба ответа по контракту и убедись, что создан только один заказ. Общий старт на клиенте не гарантирует совпадения запросов внутри сервера. По логам можно проверить, пересеклись ли операции. Для точного воспроизведения может понадобиться управляемая точка остановки в сервисе.</p>
+      <div class="hl green"><span class="hl-label">Задание для самопроверки</span>Замени последовательность статусов в фикстуре на <code>["queued", "failed", "ready"]</code>. Какой тест упадёт и сколько раз он выполнит GET? <strong>Ответ.</strong> Упадёт <code>test_report</code> на втором GET. Если тест дошёл до <code>ready</code>, он пропустил ошибку обработки.</div>
+      <p>Подробнее в документации по <a href="https://docs.python.org/3/library/asyncio-task.html">задачам и отмене в asyncio</a>, <a href="https://docs.python.org/3/library/asyncio-sync.html">синхронизации</a>, <a href="https://pytest-asyncio.readthedocs.io/en/stable/concepts.html">pytest-asyncio</a> и <a href="https://pytest-asyncio.readthedocs.io/en/stable/reference/decorators/index.html">области цикла фикстур</a>. Для практики пригодятся <a href="https://www.python-httpx.org/async/">AsyncClient</a>, <a href="https://www.python-httpx.org/advanced/timeouts/">таймауты HTTPX</a>, <a href="https://www.python-httpx.org/advanced/transports/#mock-transports">MockTransport</a> и <a href="https://docs.python.org/3/library/unittest.mock.html#unittest.mock.AsyncMock">AsyncMock</a>.</p>
+
+    </div>
+  </section>
+
   <!-- ─────── PYTHON ДЛЯ QA-ФРЕЙМВОРКА ─────── -->
   <section class="section" id="qa-python">
     <div class="section-header">
-      <span class="section-num">08</span>
+      <span class="section-num">09</span>
       <span class="section-title">Python для QA-фреймворка</span>
       <span class="section-badge">практика</span>
     </div>
@@ -1669,7 +1849,7 @@ logger.error(<span class="st">"запрос упал"</span>)        <span class
   <!-- ─────── СЛОЖНОСТЬ ─────── -->
   <section class="section" id="complexity">
     <div class="section-header">
-      <span class="section-num">09</span>
+      <span class="section-num">10</span>
       <span class="section-title">Сложность (Big O)</span>
       <span class="section-badge">complexity</span>
     </div>
@@ -1715,7 +1895,7 @@ logger.error(<span class="st">"запрос упал"</span>)        <span class
   <!-- ─────── 03. ЗАДАЧИ: СТРОКИ ─────── -->
   <section class="section" id="strings">
     <div class="section-header">
-      <span class="section-num">10</span>
+      <span class="section-num">11</span>
       <span class="section-title">Задачи: строки</span>
       <span class="section-badge">practice</span>
     </div>
@@ -1766,7 +1946,7 @@ logger.error(<span class="st">"запрос упал"</span>)        <span class
   <!-- ─────── 04. ЗАДАЧИ: КОЛЛЕКЦИИ ─────── -->
   <section class="section" id="collections">
     <div class="section-header">
-      <span class="section-num">11</span>
+      <span class="section-num">12</span>
       <span class="section-title">Задачи: коллекции</span>
       <span class="section-badge">practice</span>
     </div>
@@ -1828,7 +2008,7 @@ logger.error(<span class="st">"запрос упал"</span>)        <span class
   <!-- ─────── 05. КАЧЕСТВО КОДА ─────── -->
   <section class="section" id="quality">
     <div class="section-header">
-      <span class="section-num">12</span>
+      <span class="section-num">13</span>
       <span class="section-title">Качество кода и тестирование</span>
       <span class="section-badge">code quality</span>
     </div>
@@ -1882,7 +2062,7 @@ logger.error(<span class="st">"запрос упал"</span>)        <span class
   <!-- ─────── РЕАЛЬНЫЕ ЗАДАЧИ ─────── -->
   <section class="section" id="real-tasks">
     <div class="section-header">
-      <span class="section-num">13</span>
+      <span class="section-num">14</span>
       <span class="section-title">Реальные задачи с собеса</span>
       <span class="section-badge">формат «почини класс»</span>
     </div>
